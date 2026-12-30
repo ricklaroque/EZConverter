@@ -30,11 +30,15 @@ pub enum Format {
     Pdf,
     Qoi,
     Tga,
+    Mp4,
+    Mp3,
+    M4a,
+    Wav,
 }
 
 impl Format {
     /// In menu order.
-    pub const ALL: [Format; 11] = [
+    pub const IMAGES: [Format; 11] = [
         Self::Png,
         Self::Jpeg,
         Self::Webp,
@@ -48,9 +52,16 @@ impl Format {
         Self::Tga,
     ];
 
+    pub const MEDIA: [Format; 4] = [Self::Mp4, Self::Mp3, Self::M4a, Self::Wav];
+
+    pub fn is_media(self) -> bool {
+        Self::MEDIA.contains(&self)
+    }
+
     pub fn extension(self) -> &'static str {
         [
-            "png", "jpg", "webp", "avif", "gif", "bmp", "tiff", "ico", "pdf", "qoi", "tga",
+            "png", "jpg", "webp", "avif", "gif", "bmp", "tiff", "ico", "pdf", "qoi", "tga", "mp4",
+            "mp3", "m4a", "wav",
         ][self as usize]
     }
 
@@ -62,8 +73,9 @@ impl Format {
         {
             "jpeg" | "jfif" => Some(Self::Jpeg),
             "tif" => Some(Self::Tiff),
-            other => Self::ALL
+            other => Self::IMAGES
                 .into_iter()
+                .chain(Self::MEDIA)
                 .find(|format| format.extension() == other),
         }
     }
@@ -73,8 +85,22 @@ pub const INPUTS: [&str; 15] = [
     "png", "jpg", "jpeg", "jfif", "webp", "avif", "heic", "heif", "gif", "bmp", "tiff", "tif",
     "ico", "qoi", "tga",
 ];
+// Omit "ts" because it is also the TypeScript extension.
+pub const VIDEO_INPUTS: [&str; 12] = [
+    "mp4", "m4v", "mov", "mkv", "webm", "avi", "wmv", "mpg", "mpeg", "mts", "m2ts", "3gp",
+];
+
 pub const DEFAULT_QUALITY: u8 = 90;
 const MAX_PIXELS: u64 = 300_000_000;
+
+fn not_image() -> String {
+    tr(
+        "This file is not an image that can be opened.",
+        "Este arquivo não é uma imagem que dá para abrir.",
+        "Este archivo no es una imagen que se pueda abrir.",
+    )
+    .into()
+}
 
 fn corrupt() -> String {
     tr(
@@ -306,12 +332,7 @@ fn read(data: &[u8], target: Option<Format>) -> Result<Frames, String> {
         {
             corrupt()
         } else {
-            tr(
-                "This file is not an image that can be opened.",
-                "Este arquivo não é uma imagem que dá para abrir.",
-                "Este archivo no es una imagen que se pueda abrir.",
-            )
-            .into()
+            not_image()
         }
     };
     if format == ImageFormat::Tiff {
@@ -681,6 +702,7 @@ fn encode(frames: Frames, format: Format, quality: u8, from_tiff: bool) -> Resul
     let Frames { images, loops, icc } = frames;
     let mut output = Cursor::new(Vec::new());
     match format {
+        Format::Mp4 | Format::Mp3 | Format::M4a | Format::Wav => return Err(not_image()),
         Format::Pdf => {
             return pdf(
                 images.into_iter().map(|(image, _)| image).collect(),
@@ -944,6 +966,21 @@ pub(crate) fn write_new_with(
     extension: &str,
     write: impl FnOnce(&mut fs::File) -> io::Result<()>,
 ) -> Result<PathBuf, String> {
+    let (mut file, target) = create_new(directory, stem, extension)?;
+    let result = write(&mut file);
+    drop(file);
+    if let Err(error) = result {
+        let _ = fs::remove_file(&target);
+        return Err(save_error(error));
+    }
+    Ok(target)
+}
+
+pub(crate) fn create_new(
+    directory: &Path,
+    stem: &OsStr,
+    extension: &str,
+) -> Result<(fs::File, PathBuf), String> {
     for number in 0u64.. {
         let mut name = stem.to_os_string();
         if number != 0 {
@@ -952,7 +989,7 @@ pub(crate) fn write_new_with(
         name.push(".");
         name.push(extension);
         let target = directory.join(name);
-        let mut file = match OpenOptions::new()
+        let file = match OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(&target)
@@ -967,15 +1004,24 @@ pub(crate) fn write_new_with(
             }
             Err(error) => return Err(save_error(error)),
         };
-        let result = write(&mut file);
-        drop(file);
-        if let Err(error) = result {
-            let _ = fs::remove_file(&target);
-            return Err(save_error(error));
-        }
-        return Ok(target);
+        return Ok((file, target));
     }
     unreachable!()
+}
+
+pub(crate) fn load(source: &Path) -> Result<Vec<u8>, String> {
+    if source
+        .extension()
+        .and_then(OsStr::to_str)
+        .is_some_and(|ext| {
+            VIDEO_INPUTS
+                .iter()
+                .any(|video| ext.eq_ignore_ascii_case(video))
+        })
+    {
+        return Err(not_image());
+    }
+    fs::read(source).map_err(|error| error.to_string())
 }
 
 pub fn convert_file(
@@ -985,7 +1031,7 @@ pub fn convert_file(
     quality: u8,
     max_side: Option<u32>,
 ) -> Result<PathBuf, String> {
-    let data = fs::read(source).map_err(|error| error.to_string())?;
+    let data = load(source)?;
     let data = convert_image(&data, format, quality, max_side)?;
     write_new(
         out_dir
@@ -1002,7 +1048,7 @@ pub fn fit_file(
     max_bytes: usize,
     out_dir: Option<&Path>,
 ) -> Result<PathBuf, String> {
-    let data = fs::read(source).map_err(|error| error.to_string())?;
+    let data = load(source)?;
     let data = fit_image(&data, max_bytes)?;
     let label = if max_bytes.is_multiple_of(1_000_000) {
         format!("{} MB", max_bytes / 1_000_000)

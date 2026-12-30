@@ -14,6 +14,7 @@ jobs:
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
+      - run: Install-WindowsFeature Server-Media-Foundation # Windows Server ships without the video engine
       - run: cargo test --locked
       - run: cargo build --release --locked
       - run: ./installer/licenses.ps1

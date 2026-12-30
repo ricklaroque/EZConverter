@@ -198,7 +198,10 @@ fn shell_menu(
 
 fn execute_folder(folder: &Path) -> windows_core::Result<()> {
     let pidl = Pidl::parse(folder)?;
-    let jpg = Format::ALL.iter().position(|f| *f == Format::Jpeg).unwrap();
+    let jpg = Format::IMAGES
+        .iter()
+        .position(|f| *f == Format::Jpeg)
+        .unwrap();
     let verb = HSTRING::from(format!("{jpg:02}jpg"));
     unsafe {
         let class = CLSIDFromString(&HSTRING::from(CLASS))?;
@@ -902,7 +905,7 @@ fn run_scenario(scenario: Scenario, base: &Path, exe: &Path) -> Result<String> {
             CompleteMenu => {
                 let mut expected = Vec::new();
                 for parent in [convert, pick] {
-                    expected.extend(Format::ALL.map(|format| {
+                    expected.extend(Format::IMAGES.map(|format| {
                         format!("{parent}>{}", format.extension().to_ascii_uppercase())
                     }));
                 }
@@ -915,7 +918,7 @@ fn run_scenario(scenario: Scenario, base: &Path, exe: &Path) -> Result<String> {
                 assert_eq!(run.menu.as_ref().unwrap(), &expected, "Unexpected menu");
                 Ok(format!(
                     "{} formats in both menus and 8 sizes",
-                    Format::ALL.len()
+                    Format::IMAGES.len()
                 ))
             }
             Fit100Kb | OtherSize => {

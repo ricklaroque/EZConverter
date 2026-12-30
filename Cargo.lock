@@ -99,6 +99,7 @@ dependencies = [
  "tempfile",
  "windows",
  "windows-core",
+ "windows-future",
  "windows-registry",
  "winresource",
  "zune-core",

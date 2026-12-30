@@ -3,9 +3,9 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use ezconverter::convert::{DEFAULT_QUALITY, Format, INPUTS, convert_file};
+use ezconverter::convert::{DEFAULT_QUALITY, Format, convert_file};
 use ezconverter::lang::{self, Lang, tr};
-use ezconverter::menu;
+use ezconverter::{menu, video};
 use glob::{MatchOptions, glob_with};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -28,9 +28,9 @@ fn help(mode: Mode) {
             println!(
                 "{}",
                 tr(
-                    "Converts images between formats.",
-                    "Converte imagens entre formatos.",
-                    "Convierte imágenes entre formatos."
+                    "Converts images and videos between formats.",
+                    "Converte imagens e vídeos entre formatos.",
+                    "Convierte imágenes y videos entre formatos."
                 )
             );
             for (option, description) in [
@@ -57,17 +57,17 @@ fn help(mode: Mode) {
                 (
                     "-q, --quality N",
                     tr(
-                        "quality from 1 to 100 (default: 90)",
-                        "qualidade de 1 a 100 (padrão: 90)",
-                        "calidad de 1 a 100 (predeterminado: 90)",
+                        "quality from 1 to 100 (default: 90, images only)",
+                        "qualidade de 1 a 100 (padrão: 90, só imagens)",
+                        "calidad de 1 a 100 (predeterminado: 90, solo imágenes)",
                     ),
                 ),
                 (
                     "--max N",
                     tr(
-                        "longest side in pixels",
-                        "maior lado em pixels",
-                        "lado mayor en píxeles",
+                        "longest side in pixels (images only)",
+                        "maior lado em pixels (só imagens)",
+                        "lado mayor en píxeles (solo imágenes)",
                     ),
                 ),
             ] {
@@ -103,7 +103,8 @@ fn help(mode: Mode) {
 
 fn configure_menu(remove: bool) -> Result<(), String> {
     if remove {
-        menu::remove(menu::CLASS_ID, &INPUTS, true).map_err(|error| error.to_string())?;
+        menu::remove(menu::CLASS_ID, &menu::extensions(), true)
+            .map_err(|error| error.to_string())?;
         println!(
             "{}",
             tr(
@@ -127,7 +128,8 @@ fn configure_menu(remove: bool) -> Result<(), String> {
                 )
             ));
         }
-        menu::install(&exe, menu::CLASS_ID, &INPUTS, true).map_err(|error| error.to_string())?;
+        menu::install(&exe, menu::CLASS_ID, &menu::extensions(), true)
+            .map_err(|error| error.to_string())?;
         println!(
             "{}",
             tr(
@@ -192,7 +194,10 @@ fn convert(
     let format = Format::from_extension(target);
     for source in files {
         let result = match format {
-            Some(format) => convert_file(&source, format, out, quality, max_side),
+            Some(format) if format.is_media() => {
+                video::convert_file(&source, format, out, |_| false)
+            }
+            Some(format) => convert_file(&source, format, out, quality, max_side).map(Some),
             None => Err(tr(
                 "unknown format: {fmt}",
                 "formato desconhecido: {fmt}",
@@ -201,7 +206,10 @@ fn convert(
             .replace("{fmt}", target)),
         };
         match result {
-            Ok(destination) => println!("ok  {} -> {}", source.display(), destination.display()),
+            Ok(None) => {}
+            Ok(Some(destination)) => {
+                println!("ok  {} -> {}", source.display(), destination.display())
+            }
             Err(error) => {
                 eprintln!("{prefix}  {}: {error}", source.display());
                 failed = true;
@@ -297,7 +305,7 @@ fn run() -> Result<u8, (u8, String)> {
     } else {
         match mode {
             Mode::Formats => {
-                for format in Format::ALL {
+                for format in Format::IMAGES.into_iter().chain(Format::MEDIA) {
                     println!("{}", format.extension());
                 }
             }

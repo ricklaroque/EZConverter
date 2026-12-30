@@ -29,12 +29,12 @@ Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Messages]
-en.FinishedLabelNoIcons=Done! Right-click an image and choose "Convert to" or "Shrink to".%n%nOn Windows 11, these options are under "Show more options" (or Shift + right-click).
-en.FinishedLabel=Done! Right-click an image and choose "Convert to" or "Shrink to".%n%nOn Windows 11, these options are under "Show more options" (or Shift + right-click).
-pt.FinishedLabelNoIcons=Pronto! Clique com o botão direito em uma imagem e escolha "Converter para" ou "Fazer caber em".%n%nNo Windows 11, essas opções ficam em "Mostrar mais opções" (ou Shift + botão direito).
-pt.FinishedLabel=Pronto! Clique com o botão direito em uma imagem e escolha "Converter para" ou "Fazer caber em".%n%nNo Windows 11, essas opções ficam em "Mostrar mais opções" (ou Shift + botão direito).
-es.FinishedLabelNoIcons=¡Listo! Haz clic derecho en una imagen y elige "Convertir a" o "Reducir a".%n%nEn Windows 11, estas opciones están en "Mostrar más opciones" (o Shift + clic derecho).
-es.FinishedLabel=¡Listo! Haz clic derecho en una imagen y elige "Convertir a" o "Reducir a".%n%nEn Windows 11, estas opciones están en "Mostrar más opciones" (o Shift + clic derecho).
+en.FinishedLabelNoIcons=Done! Right-click an image or video and choose "Convert to" or "Shrink to".%n%nOn Windows 11, these options are under "Show more options" (or Shift + right-click).
+en.FinishedLabel=Done! Right-click an image or video and choose "Convert to" or "Shrink to".%n%nOn Windows 11, these options are under "Show more options" (or Shift + right-click).
+pt.FinishedLabelNoIcons=Pronto! Clique com o botão direito em uma imagem ou vídeo e escolha "Converter para" ou "Fazer caber em".%n%nNo Windows 11, essas opções ficam em "Mostrar mais opções" (ou Shift + botão direito).
+pt.FinishedLabel=Pronto! Clique com o botão direito em uma imagem ou vídeo e escolha "Converter para" ou "Fazer caber em".%n%nNo Windows 11, essas opções ficam em "Mostrar mais opções" (ou Shift + botão direito).
+es.FinishedLabelNoIcons=¡Listo! Haz clic derecho en una imagen o video y elige "Convertir a" o "Reducir a".%n%nEn Windows 11, estas opciones están en "Mostrar más opciones" (o Shift + clic derecho).
+es.FinishedLabel=¡Listo! Haz clic derecho en una imagen o video y elige "Convertir a" o "Reducir a".%n%nEn Windows 11, estas opciones están en "Mostrar más opciones" (o Shift + clic derecho).
 
 [Files]
 Source: "..\target\release\EZConverter.exe"; DestDir: "{app}"; Flags: ignoreversion

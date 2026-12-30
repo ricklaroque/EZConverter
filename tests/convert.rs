@@ -490,7 +490,7 @@ fn heic() -> Vec<u8> {
 fn supported_encodings_and_truncation() {
     lang::set(Lang::Pt);
     let source = sample();
-    for format in Format::ALL {
+    for format in Format::IMAGES {
         let output = convert(&source, format);
         match format {
             Format::Pdf => assert!(output.starts_with(b"%PDF")),
@@ -601,7 +601,7 @@ fn fit_small_and_metadata() {
     segment.extend_from_slice(&((exif.len() + 2) as u16).to_be_bytes());
     segment.extend(exif);
     jpeg.splice(2..2, segment);
-    for format in Format::ALL {
+    for format in Format::IMAGES {
         let output = convert(&jpeg, format);
         assert!(!contains(&output, b"SECRET"), "{format:?}");
         assert!(!contains(&output, b"Exif\0\0"), "{format:?}");

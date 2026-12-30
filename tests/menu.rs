@@ -116,7 +116,7 @@ fn installs_localized_cascades_and_removes_only_its_keys() {
                     .map(|(id, label)| (id.to_owned(), label.to_owned()))
                     .collect()
                 } else {
-                    Format::ALL
+                    Format::IMAGES
                         .into_iter()
                         .map(|format| {
                             let extension = format.extension();

@@ -7,7 +7,7 @@ use windows_core::{HSTRING, Result};
 use windows_registry::{CURRENT_USER, Key};
 
 use crate::{
-    convert::Format,
+    convert::{Format, INPUTS, VIDEO_INPUTS},
     lang::{current, tr},
 };
 
@@ -16,21 +16,24 @@ const ROOT: &str = r"Software\Classes";
 const MENUS: [&str; 3] = ["EZConverter", "EZConverterFolder", "EZConverterSize"];
 pub(crate) const SIZES: [usize; 7] = [100, 200, 500, 1000, 2000, 5000, 10000];
 
-fn locations(
-    extensions: &[&str],
+pub fn extensions() -> Vec<&'static str> {
+    INPUTS.into_iter().chain(VIDEO_INPUTS).collect()
+}
+
+fn locations<'a>(
+    extensions: &'a [&'a str],
     folders: bool,
-) -> impl Iterator<Item = (String, Option<Format>, bool)> {
+) -> impl Iterator<Item = (String, Option<&'a str>)> {
     extensions
         .iter()
         .map(|ext| {
             let ext = ext.trim_start_matches('.');
             (
                 format!(r"{ROOT}\SystemFileAssociations\.{ext}\shell"),
-                Format::from_extension(ext),
-                false,
+                Some(ext),
             )
         })
-        .chain(folders.then(|| (format!(r"{ROOT}\Directory\shell"), None, true)))
+        .chain(folders.then(|| (format!(r"{ROOT}\Directory\shell"), None)))
 }
 
 fn delete(path: &str) -> Result<()> {
@@ -47,7 +50,7 @@ fn delete(path: &str) -> Result<()> {
 }
 
 pub fn remove(class_id: &str, extensions: &[&str], folders: bool) -> Result<()> {
-    for (base, _, _) in locations(extensions, folders) {
+    for (base, _) in locations(extensions, folders) {
         for name in MENUS {
             delete(&format!(r"{base}\{name}"))?;
         }
@@ -78,18 +81,18 @@ pub fn install(exe: &Path, class_id: &str, extensions: &[&str], folders: bool) -
     icon.push(",0");
     let icon = HSTRING::from(icon.as_os_str());
 
-    for (base, input, folder) in locations(extensions, folders) {
-        let labels = if folder {
+    for (base, input) in locations(extensions, folders) {
+        let labels = if input.is_none() {
             [
                 tr(
-                    "Convert images to",
-                    "Converter imagens para",
-                    "Convertir imágenes a",
+                    "Convert files to",
+                    "Converter arquivos para",
+                    "Convertir archivos a",
                 ),
                 tr(
-                    "Convert images and save to another folder",
-                    "Converter imagens e salvar em outra pasta",
-                    "Convertir imágenes y guardar en otra carpeta",
+                    "Convert files and save to another folder",
+                    "Converter arquivos e salvar em outra pasta",
+                    "Convertir archivos y guardar en otra carpeta",
                 ),
                 tr(
                     "Shrink images to",
@@ -109,33 +112,14 @@ pub fn install(exe: &Path, class_id: &str, extensions: &[&str], folders: bool) -
             ]
         };
         for (kind, (name, label)) in MENUS.into_iter().zip(labels).enumerate() {
+            let items = items(kind, input);
+            if items.is_empty() {
+                continue;
+            }
             let path = format!(r"{base}\{name}");
             let key = verb(&path, label, class_id)?;
             key.set_string("SubCommands", "")?;
             key.set_hstring("Icon", &icon)?;
-            let items: Vec<_> = if kind == 2 {
-                SIZES
-                    .into_iter()
-                    .zip([
-                        "100 KB", "200 KB", "500 KB", "1 MB", "2 MB", "5 MB", "10 MB",
-                    ])
-                    .map(|(size, label)| (format!("{size}kb"), label.to_owned()))
-                    .chain(std::iter::once((
-                        "other".into(),
-                        tr("Other size...", "Outro tamanho...", "Otro tamaño...").into(),
-                    )))
-                    .collect()
-            } else {
-                Format::ALL
-                    .into_iter()
-                    .filter(|format| Some(*format) != input)
-                    .map(|format| {
-                        let ext = format.extension();
-                        let suffix = if kind == 1 { "-pick" } else { "" };
-                        (format!("{ext}{suffix}"), ext.to_ascii_uppercase())
-                    })
-                    .collect()
-            };
             // Explorer silently drops items after the sixteenth; the tests check the count.
             for (order, (target, label)) in items.into_iter().enumerate() {
                 verb(
@@ -147,4 +131,72 @@ pub fn install(exe: &Path, class_id: &str, extensions: &[&str], folders: bool) -
         }
     }
     Ok(())
+}
+
+fn items(kind: usize, input: Option<&str>) -> Vec<(String, String)> {
+    let video = input.is_some_and(|ext| VIDEO_INPUTS.contains(&ext));
+    let source = input.and_then(Format::from_extension);
+    if kind == 2 {
+        if video {
+            return Vec::new();
+        }
+        SIZES
+            .into_iter()
+            .zip([
+                "100 KB", "200 KB", "500 KB", "1 MB", "2 MB", "5 MB", "10 MB",
+            ])
+            .map(|(size, label)| (format!("{size}kb"), label.to_owned()))
+            .chain(std::iter::once((
+                "other".into(),
+                tr("Other size...", "Outro tamanho...", "Otro tamaño...").into(),
+            )))
+            .collect()
+    } else {
+        Format::IMAGES
+            .into_iter()
+            .chain(Format::MEDIA)
+            .filter(|format| input.is_none() || format.is_media() == video)
+            .filter(|format| Some(*format) != source)
+            .map(|format| {
+                let ext = format.extension();
+                let suffix = if kind == 1 { "-pick" } else { "" };
+                (format!("{ext}{suffix}"), ext.to_ascii_uppercase())
+            })
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn selects_items_by_input_type() {
+        let targets = |input| {
+            items(0, input)
+                .into_iter()
+                .map(|(target, _)| target)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(targets(Some("mp4")), ["mp3", "m4a", "wav"]);
+        assert_eq!(targets(Some("mov")), Format::MEDIA.map(Format::extension));
+        assert!(items(2, Some("mov")).is_empty());
+        assert_eq!(
+            targets(Some("png")),
+            Format::IMAGES[1..]
+                .iter()
+                .map(|format| format.extension())
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(targets(Some("heic")), Format::IMAGES.map(Format::extension));
+        let folder = targets(None);
+        assert_eq!(folder.len(), 15);
+        assert!(folder.len() <= 16);
+        assert!(
+            folder.iter().map(String::as_str).eq(Format::IMAGES
+                .into_iter()
+                .chain(Format::MEDIA)
+                .map(Format::extension))
+        );
+    }
 }

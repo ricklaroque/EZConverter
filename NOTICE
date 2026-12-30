@@ -28,4 +28,7 @@ The ones that handle the images:
 - fast_image_resize (resizing)
 - moxcms (color profiles)
 
+Videos are converted by Media Foundation, which is part of Windows and is not
+distributed with the program.
+
 This software is based in part on the work of the Independent JPEG Group.

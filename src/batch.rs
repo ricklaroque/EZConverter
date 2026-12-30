@@ -2,7 +2,6 @@
 
 use std::{
     ffi::OsStr,
-    fs,
     path::{Path, PathBuf},
     sync::{
         Mutex,
@@ -17,7 +16,7 @@ use crate::{
     convert::{self, Format},
     lang::tr,
     menu::SIZES,
-    ui,
+    ui, video,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,8 +41,9 @@ pub fn parse_verb(verb: &str) -> Option<(Target, bool)> {
         Target::Size(size * 1000)
     } else {
         Target::Format(
-            Format::ALL
+            Format::IMAGES
                 .into_iter()
+                .chain(Format::MEDIA)
                 .find(|format| format.extension() == target)?,
         )
     };
@@ -57,12 +57,17 @@ fn extension(path: &Path) -> String {
         .to_ascii_lowercase()
 }
 
-fn images(path: &Path, target: Target, out: Option<&Path>) -> std::io::Result<Vec<PathBuf>> {
+fn inputs(path: &Path, target: Target, out: Option<&Path>) -> std::io::Result<Vec<PathBuf>> {
     let mut files = vec![];
     if path.is_dir() {
+        let allowed: &[&str] = if matches!(target, Target::Format(format) if format.is_media()) {
+            &convert::VIDEO_INPUTS
+        } else {
+            &convert::INPUTS
+        };
         for entry in path.read_dir()? {
             let file = entry?.path();
-            if convert::INPUTS.contains(&extension(&file).as_str())
+            if allowed.contains(&extension(&file).as_str())
                 && file.is_file()
                 && !(matches!(target, Target::Size(_))
                     && file
@@ -90,8 +95,31 @@ fn convert_one(
     out: Option<&Path>,
     large: &Mutex<()>,
     cancelled: &AtomicBool,
+    running: &AtomicUsize,
 ) -> Result<bool, String> {
-    let data = fs::read(source).map_err(|error| error.to_string())?;
+    if let Target::Format(format) = target
+        && format.is_media()
+    {
+        let _guard = (format == Format::Mp4)
+            .then(|| large.lock().unwrap_or_else(|poison| poison.into_inner()));
+        if cancelled.load(Relaxed) {
+            return Ok(false);
+        }
+        let mut previous = 0;
+        let result = video::convert_file(source, format, out, |percent| {
+            let percent = percent as usize;
+            if percent >= previous {
+                running.fetch_add(percent - previous, Relaxed);
+            } else {
+                running.fetch_sub(previous - percent, Relaxed);
+            }
+            previous = percent;
+            cancelled.load(Relaxed)
+        });
+        running.fetch_sub(previous, Relaxed);
+        return result.map(|path| path.is_some());
+    }
+    let data = convert::load(source)?;
     let pixels = convert::pixels(&data);
     let _guard = pixels
         .filter(|&pixels| pixels > 24_000_000)
@@ -141,7 +169,7 @@ pub fn process(
     target: Target,
     paths: &[PathBuf],
     out: Option<&Path>,
-    mut progress: impl FnMut(usize, usize) -> bool,
+    mut progress: impl FnMut(usize, usize, usize) -> bool,
 ) -> Outcome {
     assert!(
         target != Target::AskSize,
@@ -150,8 +178,8 @@ pub fn process(
     let mut outcome = Outcome::default();
     let mut files = Vec::new();
     for path in paths {
-        match images(path, target, out) {
-            Ok(images) => files.extend(images),
+        match inputs(path, target, out) {
+            Ok(inputs) => files.extend(inputs),
             Err(error) => outcome.errors.push(file_error(path, error)),
         }
     }
@@ -159,11 +187,12 @@ pub fn process(
     if total == 0 {
         return outcome;
     }
-    if progress(0, total) {
+    if progress(0, total, 0) {
         outcome.cancelled = true;
         return outcome;
     }
 
+    let running = AtomicUsize::new(0);
     let next = AtomicUsize::new(0);
     let cancel = AtomicBool::new(false);
     let large = Mutex::new(());
@@ -171,7 +200,7 @@ pub fn process(
         let (send, receive) = mpsc::channel();
         for _ in 0..4 {
             let send = send.clone();
-            let (next, cancel, large, files) = (&next, &cancel, &large, &files);
+            let (next, cancel, large, files, running) = (&next, &cancel, &large, &files, &running);
             scope.spawn(move || {
                 while !cancel.load(Relaxed) {
                     let Some(file) = files.get(next.fetch_add(1, Relaxed)) else {
@@ -180,7 +209,7 @@ pub fn process(
                     if cancel.load(Relaxed) {
                         break;
                     }
-                    let result = convert_one(file, target, out, large, cancel)
+                    let result = convert_one(file, target, out, large, cancel, running)
                         .map_err(|error| file_error(file, error));
                     if send.send(result).is_err() {
                         break;
@@ -204,7 +233,7 @@ pub fn process(
                 Ok(Ok(false)) | Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
             }
-            if !outcome.cancelled && progress(done, total) {
+            if !outcome.cancelled && progress(done, total, running.load(Relaxed)) {
                 cancel.store(true, Relaxed);
                 outcome.cancelled = true;
             }
@@ -245,7 +274,7 @@ pub fn run(target: Target, pick: bool, paths: Vec<PathBuf>) -> i32 {
     let mut progress = None;
     let mut progress_error = None;
     let started = Instant::now();
-    let mut outcome = process(target, &paths, out.as_deref(), |done, total| {
+    let mut outcome = process(target, &paths, out.as_deref(), |done, total, running| {
         if done == total || started.elapsed() < Duration::from_secs(1) {
             return false;
         }
@@ -253,7 +282,7 @@ pub fn run(target: Target, pick: bool, paths: Vec<PathBuf>) -> i32 {
             if progress.is_none() {
                 progress = Some(ui::Progress::new()?);
             }
-            progress.as_mut().unwrap().update(done, total)
+            progress.as_mut().unwrap().update(done, total, running)
         })();
         match updated {
             Ok(false) => false,
@@ -293,9 +322,9 @@ pub fn run(target: Target, pick: bool, paths: Vec<PathBuf>) -> i32 {
     if outcome.written == 0 && !outcome.cancelled {
         ui::message(
             tr(
-                "No images to convert here.",
-                "Nenhuma imagem para converter aqui.",
-                "No hay imágenes para convertir aquí.",
+                "No files to convert here.",
+                "Nenhum arquivo para converter aqui.",
+                "No hay archivos para convertir aquí.",
             ),
             false,
         );
@@ -312,6 +341,7 @@ fn show_error(error: windows_core::Error) -> i32 {
 mod tests {
     use super::*;
     use image::{Rgb, RgbImage};
+    use std::fs;
 
     #[test]
     fn parses_ordered_verbs() {
@@ -339,7 +369,7 @@ mod tests {
     }
 
     #[test]
-    fn expands_only_first_level_and_reports_bad_images() {
+    fn expands_only_first_level_and_reports_bad_inputs() {
         let root = tempfile::tempdir().unwrap();
         let nested = root.path().join("nested");
         fs::create_dir(&nested).unwrap();
@@ -357,16 +387,16 @@ mod tests {
             Target::Format(Format::Jpeg),
             &[root.path().into()],
             None,
-            |done, total| {
-                updates.push((done, total));
+            |done, total, running| {
+                updates.push((done, total, running));
                 false
             },
         );
         assert_eq!(outcome.written, 1);
         assert_eq!(outcome.errors.len(), 1);
         assert!(outcome.errors[0].starts_with("bad.png: "));
-        assert_eq!(updates.first(), Some(&(0, 2)));
-        assert_eq!(updates.last(), Some(&(2, 2)));
+        assert_eq!(updates.first(), Some(&(0, 2, 0)));
+        assert_eq!(updates.last(), Some(&(2, 2, 0)));
         assert!(source.with_extension("jpg").is_file());
         assert!(!nested.join("child.jpg").exists());
         assert_eq!(fs::read(source).unwrap(), original);
@@ -386,7 +416,7 @@ mod tests {
             Target::Format(Format::Jpeg),
             &[root.path().into()],
             Some(&out),
-            |_, _| false,
+            |_, _, _| false,
         );
         assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
         assert_eq!(outcome.written, 2);
@@ -409,12 +439,12 @@ mod tests {
             })
             .into();
         let target = Target::Size(70_000);
-        assert_eq!(images(root.path(), target, None).unwrap(), [source]);
+        assert_eq!(inputs(root.path(), target, None).unwrap(), [source]);
         assert_eq!(
-            images(&previous[0], target, None).unwrap(),
+            inputs(&previous[0], target, None).unwrap(),
             [previous[0].clone()]
         );
-        let outcome = process(target, &[root.path().into()], None, |_, _| false);
+        let outcome = process(target, &[root.path().into()], None, |_, _, _| false);
         assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
         assert_eq!(outcome.written, 1);
         let output = fs::read_dir(root.path())
@@ -430,13 +460,13 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let selection = [root.path().into()];
         let target = Target::Format(Format::Jpeg);
-        let empty = process(target, &selection, None, |_, _| panic!("empty batch"));
+        let empty = process(target, &selection, None, |_, _, _| panic!("empty batch"));
         assert_eq!(empty.written, 0);
         assert!(empty.errors.is_empty());
         let source = root.path().join("photo.png");
         image(&source);
-        let cancelled = process(target, &selection, None, |done, total| {
-            assert_eq!((done, total), (0, 1));
+        let cancelled = process(target, &selection, None, |done, total, running| {
+            assert_eq!((done, total, running), (0, 1, 0));
             true
         });
         assert!(cancelled.cancelled);

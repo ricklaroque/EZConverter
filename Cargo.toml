@@ -3,7 +3,7 @@ name = "ezconverter"
 version = "1.0.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-description = "Convert images and shrink them to a size limit, straight from the Windows right-click menu."
+description = "Convert images and videos, and shrink images to a size limit, straight from the Windows right-click menu."
 repository = "https://github.com/ricklaroque/EZConverter"
 default-run = "EZConverter"
 publish = false
@@ -26,6 +26,11 @@ image = { version = "0.25", default-features = false, features = ["bmp", "gif", 
 jpeg-encoder = { version = "0.7", features = ["simd"] }
 moxcms = "0.8" # the version `image` uses
 windows = { version = "0.62", features = [
+    "Media_MediaProperties",
+    "Media_Transcoding",
+    "Storage",
+    "Storage_FileProperties",
+    "Storage_Streams",
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Graphics_Gdi",
@@ -47,6 +52,7 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 windows-core = "0.62"
+windows-future = "0.3"
 windows-registry = "0.6"
 zune-core = "0.5"
 zune-jpeg = "0.5"

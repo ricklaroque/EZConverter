@@ -334,7 +334,7 @@ impl Progress {
         })
     }
 
-    pub fn update(&mut self, done: usize, total: usize) -> Result<bool> {
+    pub fn update(&mut self, done: usize, total: usize, running: usize) -> Result<bool> {
         let line = tr(
             "Converting {done} of {total}",
             "Convertendo {done} de {total}",
@@ -345,7 +345,8 @@ impl Progress {
         unsafe {
             self.dialog
                 .SetLine(1, PCWSTR(wide(&line).as_ptr()), false, None)?;
-            self.dialog.SetProgress64(done as u64, total as u64)?;
+            self.dialog
+                .SetProgress64(done as u64 * 100 + running as u64, total as u64 * 100)?;
             let mut message = MSG::default();
             while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() {
                 let _ = TranslateMessage(&message);

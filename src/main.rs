@@ -1,7 +1,7 @@
 #![windows_subsystem = "windows"]
 
 use ezconverter::{
-    batch, com, convert,
+    batch, com,
     lang::{self, Lang, tr},
     menu, ui,
 };
@@ -49,10 +49,10 @@ fn start() -> Result<i32, String> {
             return Err(bad_argument(&class.to_string_lossy()));
         }
         if remove {
-            menu::remove(menu::CLASS_ID, &convert::INPUTS, true)
+            menu::remove(menu::CLASS_ID, &menu::extensions(), true)
         } else {
             let exe = std::env::current_exe().map_err(|error| error.to_string())?;
-            menu::install(&exe, menu::CLASS_ID, &convert::INPUTS, true)
+            menu::install(&exe, menu::CLASS_ID, &menu::extensions(), true)
         }
         .map_err(|error| error.to_string())?;
     } else if remove {
@@ -68,9 +68,9 @@ fn start() -> Result<i32, String> {
     } else {
         ui::message(
             tr(
-                "EZConverter works from the right-click menu.\n\nRight-click an image or folder and choose \"Convert to\" or \"Shrink to\".\nOn Windows 11, look under \"Show more options\".",
-                "O EZConverter funciona pelo botão direito.\n\nClique com o botão direito em uma imagem ou pasta e escolha \"Converter para\" ou \"Fazer caber em\".\nNo Windows 11, fica em \"Mostrar mais opções\".",
-                "EZConverter funciona con el botón derecho.\n\nHaz clic derecho en una imagen o carpeta y elige \"Convertir a\" o \"Reducir a\".\nEn Windows 11, está en \"Mostrar más opciones\".",
+                "EZConverter works from the right-click menu.\n\nRight-click an image, video or folder and choose \"Convert to\" or \"Shrink to\".\nOn Windows 11, look under \"Show more options\".",
+                "O EZConverter funciona pelo botão direito.\n\nClique com o botão direito em uma imagem, vídeo ou pasta e escolha \"Converter para\" ou \"Fazer caber em\".\nNo Windows 11, fica em \"Mostrar mais opções\".",
+                "EZConverter funciona con el botón derecho.\n\nHaz clic derecho en una imagen, video o carpeta y elige \"Convertir a\" o \"Reducir a\".\nEn Windows 11, está en \"Mostrar más opciones\".",
             ),
             false,
         );

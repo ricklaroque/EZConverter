@@ -141,7 +141,7 @@ fn displays_formats_version_and_localized_menu_help() {
     for (args, expected) in [
         (
             &["formats", "--lang", "en"][..],
-            "png\njpg\nwebp\navif\ngif\nbmp\ntiff\nico\npdf\nqoi\ntga",
+            "png\njpg\nwebp\navif\ngif\nbmp\ntiff\nico\npdf\nqoi\ntga\nmp4\nmp3\nm4a\nwav",
         ),
         (
             &["--version", "--lang", "en"][..],
@@ -158,7 +158,7 @@ fn displays_formats_version_and_localized_menu_help() {
     for (args, expected) in [
         (
             &["--help", "--lang", "en"][..],
-            "Converts images between formats.",
+            "Converts images and videos between formats.",
         ),
         (
             &["menu", "--help", "--lang", "pt"][..],

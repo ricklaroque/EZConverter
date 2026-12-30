@@ -1,0 +1,31 @@
+EZConverter
+Copyright (C) 2026 ricklaroque
+https://github.com/ricklaroque/EZConverter
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY. See LICENSE for the full text.
+
+ADDITIONAL TERMS (section 7 of the GPL-3.0)
+
+- Modified versions must be clearly marked as different from the original and
+  must not be presented as the official EZConverter (item c).
+- This license does not grant the right to use the "EZConverter" name or the
+  project's icon as the brand of another product (item e).
+
+THIRD-PARTY COMPONENTS
+
+The program includes open source Rust libraries, all under permissive licenses
+(MIT, Apache-2.0, BSD, Zlib and similar). The installer puts the full list, with
+the license text of each one, in THIRD-PARTY.txt, in the installation folder.
+The ones that handle the images:
+
+- heifer and heifer-tiff (HEIC, AVIF, WEBP and TIFF)
+- image (PNG, GIF, BMP, ICO, QOI and TGA)
+- zune-jpeg and jpeg-encoder (JPEG)
+- fast_image_resize (resizing)
+- moxcms (color profiles)
+
+This software is based in part on the work of the Independent JPEG Group.

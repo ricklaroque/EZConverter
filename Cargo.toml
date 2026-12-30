@@ -1,0 +1,67 @@
+[package]
+name = "ezconverter"
+version = "1.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Convert images and shrink them to a size limit, straight from the Windows right-click menu."
+repository = "https://github.com/ricklaroque/EZConverter"
+default-run = "EZConverter"
+publish = false
+
+[[bin]]
+name = "EZConverter"
+path = "src/main.rs"
+
+[[bin]]
+name = "ezc"
+path = "src/bin/ezc.rs"
+
+[dependencies]
+fast_image_resize = { version = "6", features = ["image"] }
+flate2 = { version = "1", features = ["zlib-rs"] } # faster PNG compression
+glob = "0.3"
+heifer = { version = "1.12", default-features = false, features = ["avif-encoder", "webp-encoder"] }
+heifer-tiff = "1"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "qoi", "tga", "webp"] }
+jpeg-encoder = { version = "0.7", features = ["simd"] }
+moxcms = "0.8" # the version `image` uses
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Ole",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }
+windows-core = "0.62"
+windows-registry = "0.6"
+zune-core = "0.5"
+zune-jpeg = "0.5"
+
+[build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
+
+# The image codecs are unusable without optimization.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

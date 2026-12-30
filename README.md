@@ -3,6 +3,7 @@
 <p align="center"><b>The website only takes photos up to 100 KB? Right-click, <i>Shrink to</i>, 100 KB. Done.</b><br>
 Convert and shrink images straight from the Windows right-click menu. Free, no ads, and nothing is sent to the internet.</p>
 <p align="center"><a href="https://github.com/ricklaroque/EZConverter/releases/latest/download/EZConverter-Setup.exe"><b>Download for Windows (6 MB)</b></a></p>
+<p align="center"><b>Written entirely in Rust</b> · 0 MB of memory while idle · a 12-megapixel photo in 0.4 s · 1,000 files in one go</p>
 <p align="center">Works in English, Portuguese and Spanish.<br>
 <b>Português:</b> o programa também fala português, é só escolher ao instalar.<br>
 <b>Español:</b> el programa también habla español, solo elígelo al instalar.</p>
@@ -13,7 +14,8 @@ Convert and shrink images straight from the Windows right-click menu. Free, no a
 
 - **It fits the limit.** Job applications, enrollment, visa forms: pick 100 KB, 500 KB, 1 MB or type a number. It looks for the best quality that fits.
 - **iPhone photos (HEIC) and WEBP become JPG** in a couple of clicks, with nothing else to install.
-- **Many at once, or a whole folder.** You can also send the results to another folder.
+- **Fast and light.** One 6 MB download, written entirely in Rust. A 12-megapixel photo becomes a WEBP in 0.4 s, or a JPG under 100 KB in 0.3 s ([how it was measured](#what-it-costs-your-pc)).
+- **As many as you want at once.** Menu options made the usual way disappear above 100 files. These don't: tested with 1,000 selected. You can also convert a whole folder, or send the results to another one.
 - **Uses nothing while idle.** It doesn't start with Windows or sit in the tray: it opens when you click, converts and closes.
 - **Your photos stay on your PC.** Converting also removes the location (GPS) and camera data ([with one exception](#limits)).
 - **It never deletes or replaces the original.** If the name is taken, you get `photo (1).jpg`.
@@ -75,7 +77,7 @@ Based on each project's documentation in December 2026. Spotted a mistake? Open 
 
 ## For developers
 
-Written in Rust, with no C libraries. Requires [Rust](https://rustup.rs) with the MSVC toolchain.
+All of it is Rust, including the libraries that read and write HEIC, AVIF, WEBP and JPEG: there is no C code to compile. Requires [Rust](https://rustup.rs) with the MSVC toolchain.
 
 ```
 cargo install --git https://github.com/ricklaroque/EZConverter

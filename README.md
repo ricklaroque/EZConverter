@@ -46,7 +46,7 @@ The same options show up when you right-click a **folder** (subfolders are left 
 
 ## What it costs your PC
 
-Measured on a 12-thread PC running Windows 11, with 12-megapixel photos (version 1.0.0) and a 1-minute 1080p MKV (the version that added video):
+Measured on a 12-thread PC running Windows 11, with 12-megapixel photos (version 1.0.0) and a 1-minute 1080p MKV (version 1.1.0):
 
 | Situation | Time | Peak memory |
 |---|---|---|
